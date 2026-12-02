@@ -12,8 +12,8 @@
   // ---------- 定数 ----------
   // 坂とチーズ
   const SLOPE = 0.9;                // 坂の傾き（1m下るごとに何m低くなるか。約42度）
-  const G = 9.8;                    // 重力加速度（m/s²）
-  const G_ALONG = G * Math.sin(Math.atan(SLOPE));  // 坂に沿ってチーズを加速させる力（m/s²）
+  const GRAVITY = 9.8;               // 重力加速度（m/s²）
+  const G_ALONG = GRAVITY * Math.sin(Math.atan(SLOPE));  // 坂に沿ってチーズを加速させる力（m/s²）
   const DRAG = 0.073;               // チーズの抵抗（速さ²にかける係数）。終端速度は約9.5m/s
   const TURN_COST = 0.07;           // 横に動くと失う前進の速さ
   const CHEESE_R = 0.32;            // チーズの半径（m）
@@ -21,7 +21,7 @@
   const VX_MAX = 4.5;               // チーズの横移動の最高速度（m/s）
   const LAT_ACC = 22;
   const LAT_RELEASE = 8;
-  const BOUNCE = 0.3;               // 着地したときのはね返り（0〜1）
+  const ELASTICITY = 0.3;           // 地面・障害物での反発係数（0=跳ねない、1=強く跳ね返る）
   const BOUNCE_MIN = 1.1;           // この速さ（m/s）以上で地面に当たったときだけはねる
   const TILT_KICK = 0.35;           // はねたときのチーズの傾きの乱れ（強く当たるほど大きい）
   const TILT_SPRING = 25;           // 傾きが戻る強さ
@@ -36,6 +36,7 @@
   const AIR_CONTROL = 0.6;          // チーズが浮いている間の操作の効き（0〜1）
 
   // 追いかける人
+  const BOT_STRENGTH = 1.1;         // Botの強さ倍率（1.0が標準）
   const CH_START = 6;               // 最初の人数
   const CH_MAX = 12;                // 最大人数
   const CH_ADD_EVERY = 100;         // この距離（m）進むごとに1人増える
@@ -105,7 +106,6 @@
   const BUSH_VARIANTS = 3;          // 茂みの形の種類
   const BUSH_SPIKES = 340;          // 茂み1つのトゲ状の枝の数
   const BUSH_FLOWERS = 60;          // 茂み1つの黄色い花の数
-  const OB_BOUNCE = 0.35;           // 障害物に当たったチーズのはね返り（0〜1）
   const OB_LOSS = 0.8;              // 障害物に当たったチーズに残る速さの割合
   const BUSH_DRAG = 6;              // 茂みの中でチーズが遅くなる強さ（m/s²）
   const BUSH_RUN = 0.55;            // 茂みの中を走る人の速さの割合
@@ -790,9 +790,9 @@
       c.x += _n[0] * d; c.y += _n[1] * d; c.s += _n[2] * d;
       const vn = c.vx * _n[0] + c.vy * _n[1] + c.v * _n[2];
       if (vn < 0){
-        c.vx -= (1 + OB_BOUNCE) * vn * _n[0];
-        c.vy -= (1 + OB_BOUNCE) * vn * _n[1];
-        c.v -= (1 + OB_BOUNCE) * vn * _n[2];
+        c.vx -= (1 + ELASTICITY) * vn * _n[0];
+        c.vy -= (1 + ELASTICITY) * vn * _n[1];
+        c.v -= (1 + ELASTICITY) * vn * _n[2];
         c.vx *= OB_LOSS; c.v *= OB_LOSS;
         c.tiltV += (Math.random() - 0.5) * Math.abs(vn) * TILT_KICK * 4;
         c.grounded = false;
@@ -816,7 +816,7 @@
   function updateChaserJump(c, dt){
     if (c.jumpV <= 0) return;
     c.jumpT += dt;
-    const height = c.jumpV * c.jumpT - 0.5 * G * c.jumpT * c.jumpT;
+    const height = c.jumpV * c.jumpT - 0.5 * GRAVITY * c.jumpT * c.jumpT;
     if (height <= 0){ c.jumpT = c.jumpV = 0; return; }
     for (let i = 0; i < NP; i++) c.p[i * 3 + 1] += height;
   }
@@ -992,7 +992,7 @@
   const _gy = new Float64Array(NP), _pen = new Float64Array(NP), _nrm = new Float64Array(NP * 3), _hasN = new Uint8Array(NP);
   // ラグドールを1ステップ進める
   function ragStep(c, dt, reaching, grabbing){
-    const p = c.p, q = c.q, gdt = G * dt * dt;
+    const p = c.p, q = c.q, gdt = GRAVITY * dt * dt;
     for (let i = 0; i < NP * 3; i++){
       const v = (p[i] - q[i]) * RAG_DAMP;
       q[i] = p[i];
@@ -1131,7 +1131,7 @@
     if (game === 'playing') cheeseObstacles(c);
     if (c.x < -XLIM){ c.x = -XLIM; c.vx = Math.max(0, c.vx); }
     if (c.x > XLIM){ c.x = XLIM; c.vx = Math.min(0, c.vx); }
-    c.vy -= G * dt;
+    c.vy -= GRAVITY * dt;
     c.y += c.vy * dt;
     const gy = ground(c.x, c.s) + CHEESE_R;
     if (c.y <= gy){
@@ -1139,7 +1139,7 @@
       const gvy = slopeS(c.x, c.s) * c.v + slopeX(c.x, c.s) * c.vx;
       const hit = gvy - c.vy;
       if (hit > BOUNCE_MIN){
-        c.vy = gvy + hit * BOUNCE;
+        c.vy = gvy + hit * ELASTICITY;
         c.tiltV += (Math.random() - 0.5) * hit * TILT_KICK * 4;
         if (game === 'playing') c.vx += (Math.random() - 0.5) * hit * 0.3;
       } else {
@@ -1195,7 +1195,7 @@
     const px = tx - dx / dl * DIVE_REACH, ps = ts - ds / dl * DIVE_REACH;
     const p = c.p, k = PELVIS * 3;
     const vx = (px - p[k]) / DIVE_T, vs = (ps - p[k + 2]) / DIVE_T;
-    const vy = (ground(px, ps) + 0.35 - p[k + 1]) / DIVE_T + 0.5 * G * DIVE_T;
+    const vy = (ground(px, ps) + 0.35 - p[k + 1]) / DIVE_T + 0.5 * GRAVITY * DIVE_T;
     // 飛ぶ向きの右まわりに前へ倒れる回転を足す
     const rx = ds / dl, rs = -dx / dl;
     for (let i = 0; i < NP; i++){
@@ -1232,6 +1232,7 @@
           Math.max(cheese.v, 3) + GAIN0 + S0 * GAIN_GROW
         ) + c.vary;
         if (behind > CATCHUP_DIST) target += CATCHUP;
+        target *= BOT_STRENGTH;
         if (behind < 0.4) target = Math.min(target, cheese.v);
         target = Math.max(0, target);
         // チーズより前に出た人は、止まって振り返り、チーズの方へ登りながら待ち構える
@@ -1239,7 +1240,7 @@
         const front = c.front = behind < -DIVE_BACK;
         if (front) target = -FRONT_WALK;
         if (inBush(c.x, c.s)) target *= BUSH_RUN;
-        c.v += clamp(target - c.v, -RUN_ACC * dt, RUN_ACC * dt);
+        c.v += clamp(target - c.v, -RUN_ACC * BOT_STRENGTH * dt, RUN_ACC * BOT_STRENGTH * dt);
         const interceptTime = clamp(behind / Math.max(c.v - cheese.v, 0.5), 0, 2);
         const laneOffset = c.off * clamp((behind - 2) / 8, 0, 1);
         const targetX = clamp(cheese.x + cheese.vx * interceptTime * AIM + laneOffset, -HALF_W + 0.5, HALF_W - 0.5);
