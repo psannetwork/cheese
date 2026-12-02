@@ -1,0 +1,218 @@
+<html lang="ja"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no, viewport-fit=cover">
+<title>ころがりチーズ</title>
+<style>
+  :root{
+    --bg:#a9cdea; --fg:#1d2b1d; --sub:#4a5a4a; --line:#d9d9d9; --panel:#ffffff;
+    --sky:#a9cdea; --grass:#5f8f3e; --grass-dark:#4c7731;
+    --cheese-rind:#e3a03a; --cheese-face:#f3cf72;
+    --fence:#7a5a3a;
+    --skins:#f1c9a5,#e0ac85,#c68a62,#8d5a3b;
+    --shirts:#f2f2f2,#c93a3a,#2f5fbf,#3a8a4a,#262626,#e0b52e,#7a3fae,#e07a2c,#4fa3c7,#b8b8b8;
+    --pants:#2f3b55,#3a3a3a,#5a6b7d,#4b3a2a,#22304a,#6b6b52;
+    --hair:#2a1d14,#5a3a22,#a87a4a,#161616,#cdb27a;
+    --shoes:#eeeeee,#2e2e2e,#7a3b2a,#3a4a6a;
+    --rock:#8c8a82; --bark:#6b4a2f; --wood:#c9a574; --straw:#d8b55a; --gorse:#34502a; --gorse-light:#6f8f3c; --gorse-flower:#efc72c;
+    --trail:#fff4d6;
+    --result-bg:#1f3524; --result-fg:#ffffff; --result-accent:#ffd23f; --result-accent-fg:#1f3524;
+    --howto-bg:#1f3524; --howto-fg:#ffffff;
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;height:100%;overflow:hidden}
+  body{
+    background:var(--bg); color:var(--fg);
+    font-family:"Hiragino Sans","Hiragino Kaku Gothic ProN","Yu Gothic","Noto Sans JP",system-ui,sans-serif;
+    touch-action:manipulation;
+    -webkit-user-select:none;user-select:none;-webkit-touch-callout:none;
+  }
+  #game{position:fixed;inset:0}
+  canvas{display:block;touch-action:none}
+  .hidden{display:none !important}
+  #joy{position:absolute;left:0;top:0;width:120px;height:120px;margin:-60px 0 0 -60px;border-radius:50%;
+    background:rgba(255,255,255,.22);border:2px solid rgba(255,255,255,.7);pointer-events:none}
+  #knob{position:absolute;left:50%;top:50%;width:52px;height:52px;margin:-26px 0 0 -26px;border-radius:50%;background:rgba(255,255,255,.9)}
+  .game-brand,.score-panel,.control-hint{position:absolute;z-index:2;pointer-events:none}
+  .game-brand{top:calc(env(safe-area-inset-top,0px) + 16px);left:calc(env(safe-area-inset-left,0px) + 16px);
+    display:grid;gap:2px;padding:10px 14px;border:1px solid rgba(31,53,36,.12);border-radius:6px;
+    background:rgba(255,250,231,.94);box-shadow:0 4px 16px rgba(31,53,36,.12)}
+  .game-brand span{color:var(--grass-dark);font-size:10px;font-weight:800;line-height:1.2}
+  .game-brand strong{color:var(--fg);font-size:16px;line-height:1.3}
+  .score-panel{top:calc(env(safe-area-inset-top,0px) + 16px);right:calc(env(safe-area-inset-right,0px) + 16px);
+    display:grid;justify-items:end;gap:1px;min-width:100px;padding:8px 13px;border:1px solid rgba(31,53,36,.16);border-radius:6px;
+    background:var(--result-bg);color:var(--result-fg);box-shadow:0 4px 16px rgba(31,53,36,.18)}
+  .score-label{font-size:10px;font-weight:700;opacity:.72}
+  #hud{font-size:25px;font-weight:800;line-height:1.15;font-variant-numeric:tabular-nums;pointer-events:none}
+  .control-hint{left:50%;bottom:calc(env(safe-area-inset-bottom,0px) + 16px);transform:translateX(-50%);
+    max-width:calc(100vw - 150px);padding:9px 14px;border:1px solid rgba(31,53,36,.12);border-radius:6px;
+    background:rgba(255,250,231,.92);color:var(--fg);font-size:12px;font-weight:700;text-align:center;white-space:nowrap;
+    box-shadow:0 3px 12px rgba(31,53,36,.1)}
+  .control-hint .touch{display:none}
+  .camera-reset,.vector-panel{position:absolute;z-index:3;bottom:calc(env(safe-area-inset-bottom,0px) + 16px)}
+  .camera-reset{left:calc(env(safe-area-inset-left,0px) + 16px);width:48px;height:48px;padding:0;border:1px solid rgba(31,53,36,.16);
+    border-radius:50%;background:var(--result-bg);color:var(--result-accent);font-size:25px;line-height:1;cursor:pointer;
+    box-shadow:0 3px 12px rgba(31,53,36,.2);touch-action:manipulation}
+  .vector-panel{right:calc(env(safe-area-inset-right,0px) + 16px);display:grid;justify-items:center;gap:3px;width:58px;
+    padding:6px;border:1px solid rgba(31,53,36,.16);border-radius:6px;background:rgba(31,53,36,.88);color:white;
+    box-shadow:0 3px 12px rgba(31,53,36,.2);pointer-events:none}
+  .vector-label{font-size:8px;font-weight:800;line-height:1;letter-spacing:.04em;opacity:.72}
+  .vector-ring{position:relative;display:grid;place-items:center;width:34px;height:34px;border:1px solid rgba(255,255,255,.5);border-radius:50%;
+    background:rgba(255,255,255,.08);color:var(--result-accent)}
+  #vector-arrow{font-size:25px;line-height:1;transform:rotate(0deg);transform-origin:center;transition:transform .08s linear}
+  @media (pointer:coarse){.control-hint .keyboard{display:none}.control-hint .touch{display:inline}}
+  @media (max-width:420px){
+    .game-brand{top:calc(env(safe-area-inset-top,0px) + 10px);left:calc(env(safe-area-inset-left,0px) + 10px);padding:8px 10px}
+    .game-brand strong{font-size:14px}
+    .score-panel{top:calc(env(safe-area-inset-top,0px) + 10px);right:calc(env(safe-area-inset-right,0px) + 10px);min-width:82px;padding:7px 10px}
+    #hud{font-size:22px}
+    .camera-reset,.vector-panel{bottom:calc(env(safe-area-inset-bottom,0px) + 10px)}
+    .camera-reset{left:calc(env(safe-area-inset-left,0px) + 10px);width:44px;height:44px}
+    .vector-panel{right:calc(env(safe-area-inset-right,0px) + 10px)}
+    .control-hint{bottom:calc(env(safe-area-inset-bottom,0px) + 10px);font-size:10px}
+  }
+  .howto-open{width:auto;min-height:44px;touch-action:none}
+</style>
+<style>
+    .howto-open{
+      position:absolute;z-index:1000;display:flex;align-items:center;justify-content:center;
+      width:44px;min-width:0;height:44px;min-height:0;padding:0;margin:0;border:0;border-radius:50%;
+      font:bold 13px/1 "Hiragino Sans","Hiragino Kaku Gothic ProN","Yu Gothic","Noto Sans JP",system-ui,sans-serif;
+      background:var(--howto-bg,#181818);color:var(--howto-fg,#eee);box-shadow:0 2px 8px rgba(0,0,0,.15);
+      cursor:pointer;touch-action:manipulation;
+    }
+    .howto-open svg{display:block;width:20px;height:20px}
+    .howto-open[data-pos="top-left"]{top:calc(env(safe-area-inset-top,0px) + 10px);left:calc(env(safe-area-inset-left,0px) + 10px)}
+    .howto-open[data-pos="top-right"]{top:calc(env(safe-area-inset-top,0px) + 10px);right:calc(env(safe-area-inset-right,0px) + 10px)}
+    .howto-open[data-pos="bottom-left"]{bottom:calc(env(safe-area-inset-bottom,0px) + 10px);left:calc(env(safe-area-inset-left,0px) + 10px)}
+    .howto-open[data-pos="bottom-right"]{bottom:calc(env(safe-area-inset-bottom,0px) + 10px);right:calc(env(safe-area-inset-right,0px) + 10px)}
+    .howto-dialog{
+      width:min(calc(100vw - 32px),420px);max-height:calc(100dvh - 48px);padding:0;border:0;border-radius:16px;
+      font:15px/1.7 "Hiragino Sans","Hiragino Kaku Gothic ProN","Yu Gothic","Noto Sans JP",system-ui,sans-serif;
+      background:var(--howto-bg,#181818);color:var(--howto-fg,#eee);box-shadow:0 12px 32px rgba(0,0,0,.25);
+    }
+    .howto-dialog[open]{display:flex;flex-direction:column}
+    .howto-dialog::backdrop{background:rgba(0,0,0,.5)}
+    .howto-dialog .howto{
+      flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y;padding:24px 24px 8px;
+      -webkit-user-select:text;user-select:text;
+    }
+    .howto-dialog h2{margin:20px 0 4px;font-size:16px;line-height:1.4}
+    .howto-dialog h2:first-child{margin-top:0}
+    .howto-dialog p{margin:0}
+    .howto-dialog .howto-home{margin-top:12px}
+    .howto-dialog .howto-home a{display:inline-block;padding:10px 0;color:inherit;font-weight:bold;text-decoration:underline}
+    .howto-close{
+      flex:none;display:block;width:calc(100% - 48px);min-height:44px;margin:12px 24px 20px;padding:0;
+      border:1px solid currentColor;border-radius:22px;background:transparent;color:inherit;
+      font:bold 15px/1 "Hiragino Sans","Hiragino Kaku Gothic ProN","Yu Gothic","Noto Sans JP",system-ui,sans-serif;
+      cursor:pointer;touch-action:manipulation;
+    }
+  </style><style>
+    dialog.result{
+      --rbg:var(--result-bg,#fff);--rfg:var(--result-fg,#222);
+      --rac:var(--result-accent,#222);--racfg:var(--result-accent-fg,#fff);
+      box-sizing:border-box;width:min(calc(100vw - 24px),344px);max-width:none;
+      max-height:calc(100dvh - 24px);overflow-y:auto;overscroll-behavior:contain;
+      margin:auto;padding:24px 20px 20px;border:0;border-radius:18px;
+      background:var(--rbg);color:var(--rfg);text-align:center;
+      font:15px/1.5 "Hiragino Sans","Hiragino Kaku Gothic ProN","Yu Gothic","Noto Sans JP",system-ui,sans-serif;box-shadow:0 12px 32px rgba(0,0,0,.25);
+      touch-action:manipulation;-webkit-user-select:none;user-select:none;
+    }
+    dialog.result[open]{display:flex;flex-direction:column;animation:result-in .2s ease-out}
+    dialog.result > *{flex-shrink:0}   /* 中身が高いときに要素を縮めない(縮むと広告の下の余白が食われる)。収まらない分はスクロール */
+    dialog.result [hidden]{display:none!important}   /* ボタンの display:block より強く、hidden を付けた要素は出さない */
+    dialog.result::backdrop{background:rgba(0,0,0,.5)}
+    @keyframes result-in{from{opacity:0}to{opacity:1}}
+    dialog.result .result-head{margin:0 0 4px;font-size:16px;font-weight:bold;letter-spacing:.06em;color:var(--rac)}
+    dialog.result .result-value{margin:0 0 4px;font-size:52px;font-weight:800;line-height:1.15;font-variant-numeric:tabular-nums;white-space:nowrap}
+    dialog.result .result-best{margin:0 0 4px;font-size:15px;font-weight:bold;font-variant-numeric:tabular-nums;opacity:.7}
+    dialog.result .result-best:empty{display:none}
+    /* 成績の補足(内訳・到達ステージなど)。短い文を1〜2行 */
+    dialog.result .result-note{margin:0 0 4px;font-size:14px;line-height:1.5;opacity:.8;font-variant-numeric:tabular-nums}
+    dialog.result .result-note:empty{display:none}
+    /* 新記録：文字が小さい所からふくらんで出て、そのあとは縮小と拡大をくり返す。
+       動かすのは行の中の文字(.rb-tx)だけ(行そのものの transform はゲームが使ってよい)。行の高さは変えない */
+    dialog.result .result-best.new{opacity:1;font-size:18px;color:var(--rac)}
+    dialog.result .result-best.new .rb-tx{display:inline-block;animation:rb-in .5s cubic-bezier(.2,1.4,.4,1) both,rb-pulse 1.2s ease-in-out .5s infinite}
+    @keyframes rb-in{0%{transform:scale(.2);opacity:0}60%{transform:scale(1.3);opacity:1}100%{transform:scale(.92);opacity:1}}
+    @keyframes rb-pulse{0%,100%{transform:scale(.92)}50%{transform:scale(1.18)}}
+    /* 「結果に戻る」で出し直したときは、出てくる動きをやり直さない(縮小と拡大だけ続ける) */
+    dialog.result .result-best.new.still .rb-tx{animation:rb-pulse 1.2s ease-in-out infinite}
+    /* 独自の中身の絵：縦横比を保ったまま、幅いっぱい・高さは画面の3割までに収める */
+    dialog.result .result-image{display:block;flex:none;width:auto;height:auto;max-width:100%;max-height:min(30dvh,260px);margin:8px auto 0;touch-action:manipulation!important}   /* ゲームが canvas に touch-action:none を当てていても、絵の上からダイアログをスクロールできるように */
+    dialog.result .result-btns{display:flex;flex-direction:column;gap:10px;margin-top:16px}
+    dialog.result .result-btns button{
+      display:block;width:100%;min-height:50px;margin:0;padding:0 16px;border:0;border-radius:999px;
+      font:bold 17px/1.2 "Hiragino Sans","Hiragino Kaku Gothic ProN","Yu Gothic","Noto Sans JP",system-ui,sans-serif;cursor:pointer;touch-action:manipulation;
+      background:transparent;color:var(--rac);box-shadow:inset 0 0 0 2px var(--rac);
+    }
+    /* 主ボタン(もう一回など)は一番下に置く。連打する場所を広告から一番遠くするため */
+    dialog.result .result-btns [data-primary]{order:9;background:var(--rac);color:var(--racfg);box-shadow:none}
+    dialog.result button:focus-visible,.result-back:focus-visible{outline:3px solid var(--rac);outline-offset:2px}
+    .result-back{
+      position:fixed;z-index:1000;left:50%;bottom:calc(16px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);
+      min-width:120px;min-height:44px;margin:0;padding:0 20px;border:0;border-radius:22px;
+      font:bold 15px/1 "Hiragino Sans","Hiragino Kaku Gothic ProN","Yu Gothic","Noto Sans JP",system-ui,sans-serif;cursor:pointer;touch-action:manipulation;
+      background:var(--result-bg,#fff);color:var(--result-fg,#222);box-shadow:0 2px 10px rgba(0,0,0,.25);
+    }
+    .result-back[hidden]{display:none}
+    /* 共有シートが出ない環境で、共有される内容(結果画像と文面)をそのまま見せる */
+    dialog.result-share{
+      box-sizing:border-box;width:min(calc(100vw - 32px),340px);max-height:calc(100dvh - 32px);overflow:auto;
+      margin:auto;padding:16px;border:0;border-radius:14px;touch-action:pan-y;
+      background:var(--result-bg,#fff);color:var(--result-fg,#222);font:14px/1.6 "Hiragino Sans","Hiragino Kaku Gothic ProN","Yu Gothic","Noto Sans JP",system-ui,sans-serif;
+    }
+    dialog.result-share::backdrop{background:rgba(0,0,0,.5)}
+    dialog.result-share img{display:block;width:100%;height:auto;border-radius:8px}
+    dialog.result-share img:not([src]){display:none}
+    dialog.result-share p{margin:12px 0;white-space:pre-wrap;word-break:break-all;-webkit-user-select:text;user-select:text}
+    dialog.result-share button{
+      display:block;width:100%;min-height:48px;margin:0;border:0;border-radius:24px;
+      font:bold 16px/1 "Hiragino Sans","Hiragino Kaku Gothic ProN","Yu Gothic","Noto Sans JP",system-ui,sans-serif;cursor:pointer;touch-action:manipulation;
+      background:var(--result-accent,#222);color:var(--result-accent-fg,#fff);
+    }
+    /* 背の低い画面(小さいスマホ)では、ボタン・余白・絵を少し詰めて、ダイアログが画面に収まるようにする */
+    @media (max-height:640px){
+      dialog.result{padding:16px 16px 14px}
+      dialog.result .result-value{font-size:44px}
+      dialog.result .result-btns{gap:8px;margin-top:12px}
+      dialog.result .result-btns button{min-height:44px;font-size:16px}
+      dialog.result .result-image{max-height:min(22dvh,200px)}
+    }
+    @media (prefers-reduced-motion:reduce){
+      dialog.result[open],dialog.result .result-best.new .rb-tx{animation:none!important}
+    }
+  </style><script src="/common/js/result-ad.js"></script><style>
+    .result-ad{
+      --w:300px;--h:250px;
+      flex:none;display:block;box-sizing:content-box;width:var(--w);
+      margin:0 calc((100% - var(--w)) / 2) 20px;text-align:left;
+    }
+    .result-ad[data-size="small"]{--w:320px;--h:100px}
+    .result-ad[hidden]{display:none}
+    .result-ad-label{display:block;height:16px;font:11px/16px system-ui,sans-serif;letter-spacing:0;opacity:.6}
+    .result-ad-slot{display:block;width:var(--w);height:var(--h);overflow:hidden}
+    .result-ad[data-mode="local"] .result-ad-slot{
+      display:flex;align-items:center;justify-content:center;box-sizing:border-box;
+      border:1px dashed currentColor;opacity:.5;font:12px/1 system-ui,sans-serif;
+    }
+  </style></head>
+<body>
+<div id="game"><canvas width="1108" height="946" style="display: block; width: 739px; height: 631px;"></canvas>
+  <div class="game-brand"><span>丘を駆け抜けろ</span><strong>ころがりチーズ</strong></div>
+  <div class="score-panel" aria-label="走行距離"><span class="score-label">DISTANCE</span><div id="hud">0 m</div></div>
+  <div class="control-hint" aria-label="操作方法"><span class="keyboard">← → 移動 · ↑ 加速 · ↓ ブレーキ · 右ドラッグで視点</span><span class="touch">左側:操作 · 右側:視点</span></div>
+  <button id="camera-reset" class="camera-reset" type="button" aria-label="視点をリセット" title="視点をリセット">↺</button>
+  <div class="vector-panel" aria-label="チーズの進行方向"><span class="vector-label">VECTOR</span><span class="vector-ring"><span id="vector-arrow" aria-hidden="true">↑</span></span></div>
+  <div id="joy" class="hidden" aria-hidden="true" style="left: 509.333px; top: 335px;"><div id="knob" style="transform: translate(-12.8919px, -48.3094px);"></div></div>
+  <dialog id="result" class="result" data-best="high" data-best-key="runawayCheese.best" open=""><div class="result-ad" data-mode="live" data-arm="fixed" data-size="large" style="visibility: hidden;"><span class="result-ad-label">広告</span><div class="result-ad-slot"></div></div>
+    <p class="result-value" id="dist" aria-live="polite">277 m</p>
+    <p class="result-best new"><span class="rb-tx">新記録！</span></p>
+    <div class="result-btns">
+      <button id="share" type="button">共有</button>
+      <button id="retry" type="button" data-primary="" autofocus="">もう一回</button>
+    </div>
+  </dialog>
+</div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="main.js"></script>
